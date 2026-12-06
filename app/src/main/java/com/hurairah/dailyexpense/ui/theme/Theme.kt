@@ -1,9 +1,7 @@
 package com.hurairah.dailyexpense.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -20,65 +18,36 @@ val PoppinsFontFamily = FontFamily(
     Font(R.font.poppins_semibold, FontWeight.SemiBold)
 )
 
-private val PureBlack = Color(0xFF000000)
-private val PureWhite = Color(0xFFFFFFFF)
+val PureWhite = Color(0xFFFFFFFF)
+val SoftCardGrey = Color(0xFFF5F5F5)
+val SubtleBorderGrey = Color(0xFFE5E5E5)
+val SelectedPillGrey = Color(0xFFEBEBEB)
+val MainBlack = Color(0xFF111111)
+val MutedGrey = Color(0xFF6B6B6B)
 
-private val LightGreyCard = Color(0xFFF4F4F5)
-private val LightGreySurface = Color(0xFFFAFAFA)
-private val LightGreyBorder = Color(0xFFE4E4E7)
-private val LightGreyMuted = Color(0xFF52525B)
-
-private val DarkGreyCard = Color(0xFF18181B)
-private val DarkGreySurface = Color(0xFF0E0E10)
-private val DarkGreyBorder = Color(0xFF27272A)
-private val DarkGreyMuted = Color(0xFFA1A1AA)
-
-private val LightColorScheme = lightColorScheme(
-    primary = PureBlack,
+private val LightMonochromeColorScheme = lightColorScheme(
+    primary = MainBlack,
     onPrimary = PureWhite,
-    primaryContainer = LightGreyCard,
-    onPrimaryContainer = PureBlack,
-    secondary = Color(0xFF27272A),
+    primaryContainer = SoftCardGrey,
+    onPrimaryContainer = MainBlack,
+    secondary = MainBlack,
     onSecondary = PureWhite,
-    secondaryContainer = Color(0xFFE4E4E7),
-    onSecondaryContainer = PureBlack,
+    secondaryContainer = SelectedPillGrey,
+    onSecondaryContainer = MainBlack,
     background = PureWhite,
-    onBackground = PureBlack,
+    onBackground = MainBlack,
     surface = PureWhite,
-    onSurface = PureBlack,
-    surfaceVariant = LightGreySurface,
-    onSurfaceVariant = LightGreyMuted,
-    outline = LightGreyBorder,
-    inverseSurface = Color(0xFF18181B),
-    inverseOnSurface = PureWhite,
-    error = Color(0xFF27272A),
+    onSurface = MainBlack,
+    surfaceVariant = SoftCardGrey,
+    onSurfaceVariant = MutedGrey,
+    outline = SubtleBorderGrey,
+    outlineVariant = SubtleBorderGrey,
+    inverseSurface = SelectedPillGrey,
+    inverseOnSurface = MainBlack,
+    error = MainBlack,
     onError = PureWhite,
-    errorContainer = Color(0xFFE4E4E7),
-    onErrorContainer = PureBlack
-)
-
-private val DarkColorScheme = darkColorScheme(
-    primary = PureWhite,
-    onPrimary = PureBlack,
-    primaryContainer = DarkGreyCard,
-    onPrimaryContainer = PureWhite,
-    secondary = Color(0xFFD4D4D8),
-    onSecondary = PureBlack,
-    secondaryContainer = Color(0xFF27272A),
-    onSecondaryContainer = PureWhite,
-    background = PureBlack,
-    onBackground = PureWhite,
-    surface = DarkGreySurface,
-    onSurface = PureWhite,
-    surfaceVariant = DarkGreyCard,
-    onSurfaceVariant = DarkGreyMuted,
-    outline = DarkGreyBorder,
-    inverseSurface = Color(0xFFF4F4F5),
-    inverseOnSurface = PureBlack,
-    error = Color(0xFFD4D4D8),
-    onError = PureBlack,
-    errorContainer = Color(0xFF27272A),
-    onErrorContainer = PureWhite
+    errorContainer = SelectedPillGrey,
+    onErrorContainer = MainBlack
 )
 
 private val DailyExpenseTypography = Typography(
@@ -158,13 +127,10 @@ private val DailyExpenseTypography = Typography(
 
 @Composable
 fun DailyExpenseTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
-
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = LightMonochromeColorScheme,
         typography = DailyExpenseTypography,
         content = content
     )

@@ -1,7 +1,10 @@
 package com.hurairah.dailyexpense.ui.screens
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,6 +29,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -57,8 +61,17 @@ import androidx.compose.ui.unit.sp
 import com.hurairah.dailyexpense.R
 import com.hurairah.dailyexpense.data.ExpenseEntity
 import com.hurairah.dailyexpense.ui.HistoryUiState
+import com.hurairah.dailyexpense.ui.components.AnimatedPkrTotalText
 import com.hurairah.dailyexpense.ui.components.DeleteExpenseDialog
 import com.hurairah.dailyexpense.ui.components.ExpenseItemCard
+import com.hurairah.dailyexpense.ui.components.pressScale
+import com.hurairah.dailyexpense.ui.theme.MainBlack
+import com.hurairah.dailyexpense.ui.theme.MutedGrey
+import com.hurairah.dailyexpense.ui.theme.PoppinsFontFamily
+import com.hurairah.dailyexpense.ui.theme.PureWhite
+import com.hurairah.dailyexpense.ui.theme.SelectedPillGrey
+import com.hurairah.dailyexpense.ui.theme.SoftCardGrey
+import com.hurairah.dailyexpense.ui.theme.SubtleBorderGrey
 import com.hurairah.dailyexpense.util.Formatters
 import kotlinx.coroutines.launch
 
@@ -83,15 +96,15 @@ fun HistoryScreen(
     val formattedMonthLabel = remember(uiState.selectedMonthKey) {
         Formatters.formatMonthLabel(uiState.selectedMonthKey)
     }
-    val formattedMonthTotal = remember(uiState.monthTotal) {
-        Formatters.formatPkr(uiState.monthTotal)
-    }
     val formattedFilterDate = remember(uiState.selectedDateFilter) {
         uiState.selectedDateFilter?.let { Formatters.formatFullDate(it) }
     }
     val hasAnyExpenses by remember(uiState.dayGroups) {
         derivedStateOf { uiState.dayGroups.any { it.expenses.isNotEmpty() } }
     }
+
+    val pickDateInteraction = remember { MutableInteractionSource() }
+    val clearFilterInteraction = remember { MutableInteractionSource() }
 
     val triggerSwipeDelete: (ExpenseEntity) -> Unit = remember(onDeleteExpense, onRestoreExpense) {
         { expense ->
@@ -112,21 +125,22 @@ fun HistoryScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = PureWhite,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "Expense History",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+            Column {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = "Expense History",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MainBlack
+                        )
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = PureWhite)
                 )
-            )
+                HorizontalDivider(thickness = 1.dp, color = SubtleBorderGrey)
+            }
         }
     ) { innerPadding ->
         Column(
@@ -135,21 +149,20 @@ fun HistoryScreen(
                 .padding(innerPadding)
                 .padding(horizontal = 16.dp)
         ) {
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // Monthly total summary card (black/white high contrast)
+            // Light grey monthly total card (no big black area)
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primary
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = SoftCardGrey),
+                border = BorderStroke(1.dp, SubtleBorderGrey),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 16.dp),
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Row(
@@ -161,21 +174,21 @@ fun HistoryScreen(
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_chevron_left),
                                 contentDescription = "Previous month",
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(28.dp)
+                                tint = MainBlack,
+                                modifier = Modifier.size(26.dp)
                             )
                         }
                         Text(
                             text = formattedMonthLabel,
-                            color = MaterialTheme.colorScheme.onPrimary,
+                            color = MainBlack,
                             style = MaterialTheme.typography.titleMedium
                         )
                         IconButton(onClick = onNextMonth) {
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_chevron_right),
                                 contentDescription = "Next month",
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(28.dp)
+                                tint = MainBlack,
+                                modifier = Modifier.size(26.dp)
                             )
                         }
                     }
@@ -184,15 +197,18 @@ fun HistoryScreen(
 
                     Text(
                         text = "Month Total",
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
+                        color = MutedGrey,
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = formattedMonthTotal,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.SemiBold
+                    AnimatedPkrTotalText(
+                        targetAmount = uiState.monthTotal,
+                        color = MainBlack,
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontFamily = PoppinsFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 32.sp
+                        )
                     )
                 }
             }
@@ -207,48 +223,57 @@ fun HistoryScreen(
             ) {
                 OutlinedButton(
                     onClick = { showDatePicker = true },
+                    interactionSource = pickDateInteraction,
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp),
+                        .height(48.dp)
+                        .pressScale(pickDateInteraction),
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    border = BorderStroke(1.dp, SubtleBorderGrey),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.onSurface
+                        containerColor = SoftCardGrey,
+                        contentColor = MainBlack
                     )
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_today),
                         contentDescription = null,
+                        tint = MainBlack,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = formattedFilterDate ?: "Pick Any Date",
-                        style = MaterialTheme.typography.titleSmall
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MainBlack
                     )
                 }
 
                 if (uiState.selectedDateFilter != null) {
                     OutlinedButton(
                         onClick = onClearDateFilter,
-                        modifier = Modifier.height(48.dp),
+                        interactionSource = clearFilterInteraction,
+                        modifier = Modifier
+                            .height(48.dp)
+                            .pressScale(clearFilterInteraction),
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        border = BorderStroke(1.dp, MainBlack),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            containerColor = SelectedPillGrey,
+                            contentColor = MainBlack
                         )
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Show full month",
+                            tint = MainBlack,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "All Days",
-                            style = MaterialTheme.typography.titleSmall
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MainBlack
                         )
                     }
                 }
@@ -269,15 +294,15 @@ fun HistoryScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(68.dp)
-                                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                                .size(66.dp)
+                                .background(SoftCardGrey, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_history),
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(30.dp)
+                                tint = MainBlack,
+                                modifier = Modifier.size(28.dp)
                             )
                         }
                         Text(
@@ -287,26 +312,27 @@ fun HistoryScreen(
                                 "No expenses in $formattedMonthLabel"
                             },
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
+                            color = MainBlack,
                             textAlign = TextAlign.Center
                         )
                         if (formattedFilterDate != null) {
                             Text(
                                 text = "Day Total: Rs 0",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MainBlack
                             )
                         } else {
                             Text(
                                 text = "Use the arrows or Pick Any Date to check another date.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = MutedGrey,
                                 textAlign = TextAlign.Center
                             )
                         }
                     }
                 }
             } else {
+                var runningItemIndex = 0
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -326,11 +352,14 @@ fun HistoryScreen(
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(top = 4.dp),
+                                    .padding(top = 4.dp)
+                                    .animateItem(
+                                        fadeInSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+                                        placementSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing),
+                                        fadeOutSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
+                                    ),
                                 shape = RoundedCornerShape(12.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.secondaryContainer
-                                )
+                                colors = CardDefaults.cardColors(containerColor = SelectedPillGrey)
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -342,28 +371,37 @@ fun HistoryScreen(
                                     Text(
                                         text = dateLabel,
                                         style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                        color = MainBlack
                                     )
                                     Text(
                                         text = dayTotalText,
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                        color = MainBlack
                                     )
                                 }
                             }
                         }
 
-                        items(
+                        val groupStartOffset = runningItemIndex
+                        runningItemIndex += group.expenses.size
+
+                        itemsIndexed(
                             items = group.expenses,
-                            key = { it.id },
-                            contentType = { "expense" }
-                        ) { expense ->
+                            key = { _, item -> item.id },
+                            contentType = { _, _ -> "expense" }
+                        ) { localIndex, expense ->
                             ExpenseItemCard(
                                 expense = expense,
+                                index = groupStartOffset + localIndex,
                                 onClick = onEditExpense,
                                 onLongPress = { expensePendingDelete = it },
-                                onSwipeDelete = triggerSwipeDelete
+                                onSwipeDelete = triggerSwipeDelete,
+                                modifier = Modifier.animateItem(
+                                    fadeInSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+                                    placementSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing),
+                                    fadeOutSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)
+                                )
                             )
                         }
                     }
@@ -391,16 +429,13 @@ fun HistoryScreen(
                     Text(
                         text = "View Date",
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MainBlack
                     )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text(
-                        text = "Cancel",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Text(text = "Cancel", color = MutedGrey)
                 }
             }
         ) {

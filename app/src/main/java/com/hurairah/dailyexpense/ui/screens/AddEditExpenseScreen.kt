@@ -3,6 +3,7 @@ package com.hurairah.dailyexpense.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +28,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -62,7 +64,14 @@ import androidx.compose.ui.unit.sp
 import com.hurairah.dailyexpense.R
 import com.hurairah.dailyexpense.data.ExpenseEntity
 import com.hurairah.dailyexpense.ui.components.DeleteExpenseDialog
+import com.hurairah.dailyexpense.ui.components.pressScale
+import com.hurairah.dailyexpense.ui.theme.MainBlack
+import com.hurairah.dailyexpense.ui.theme.MutedGrey
 import com.hurairah.dailyexpense.ui.theme.PoppinsFontFamily
+import com.hurairah.dailyexpense.ui.theme.PureWhite
+import com.hurairah.dailyexpense.ui.theme.SelectedPillGrey
+import com.hurairah.dailyexpense.ui.theme.SoftCardGrey
+import com.hurairah.dailyexpense.ui.theme.SubtleBorderGrey
 import com.hurairah.dailyexpense.util.Formatters
 
 private val quickNoteOptions = listOf("Lunch", "Petrol", "Groceries", "Tea", "Transport", "Bills")
@@ -88,6 +97,10 @@ fun AddEditExpenseScreen(
     var showDeleteDialog by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
 
+    val saveInteraction = remember { MutableInteractionSource() }
+    val deleteInteraction = remember { MutableInteractionSource() }
+    val dateCardInteraction = remember { MutableInteractionSource() }
+
     val formattedDateDisplay by remember(dateKey) {
         derivedStateOf {
             if (dateKey == Formatters.todayDateKey()) {
@@ -112,29 +125,30 @@ fun AddEditExpenseScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = PureWhite,
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = if (isEditing) "Edit Expense" else "Add Expense",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = MaterialTheme.colorScheme.onSurface
+            Column {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = if (isEditing) "Edit Expense" else "Add Expense",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MainBlack
                         )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = MainBlack
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = PureWhite)
                 )
-            )
+                HorizontalDivider(thickness = 1.dp, color = SubtleBorderGrey)
+            }
         }
     ) { innerPadding ->
         Column(
@@ -150,7 +164,7 @@ fun AddEditExpenseScreen(
                 Text(
                     text = "Amount (PKR)",
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = MainBlack
                 )
                 OutlinedTextField(
                     value = amountText,
@@ -167,7 +181,7 @@ fun AddEditExpenseScreen(
                             fontFamily = PoppinsFontFamily,
                             fontSize = 22.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MainBlack
                         )
                     },
                     placeholder = {
@@ -175,14 +189,14 @@ fun AddEditExpenseScreen(
                             text = "0",
                             fontFamily = PoppinsFontFamily,
                             fontSize = 22.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                            color = MutedGrey.copy(alpha = 0.55f)
                         )
                     },
                     textStyle = TextStyle(
                         fontFamily = PoppinsFontFamily,
                         fontSize = 24.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MainBlack
                     ),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Decimal,
@@ -190,17 +204,17 @@ fun AddEditExpenseScreen(
                     ),
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                        focusedContainerColor = SoftCardGrey,
+                        unfocusedContainerColor = SoftCardGrey,
+                        focusedBorderColor = MainBlack,
+                        unfocusedBorderColor = SubtleBorderGrey
                     )
                 )
                 if (amountError != null) {
                     Text(
                         text = amountError ?: "",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MainBlack
                     )
                 }
             }
@@ -210,7 +224,7 @@ fun AddEditExpenseScreen(
                 Text(
                     text = "Note",
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = MainBlack
                 )
                 OutlinedTextField(
                     value = noteText,
@@ -221,14 +235,14 @@ fun AddEditExpenseScreen(
                         Text(
                             text = "e.g., Lunch, Petrol",
                             style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                            color = MutedGrey.copy(alpha = 0.65f)
                         )
                     },
                     textStyle = TextStyle(
                         fontFamily = PoppinsFontFamily,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Normal,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MainBlack
                     ),
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Sentences,
@@ -236,10 +250,10 @@ fun AddEditExpenseScreen(
                     ),
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                        focusedContainerColor = SoftCardGrey,
+                        unfocusedContainerColor = SoftCardGrey,
+                        focusedBorderColor = MainBlack,
+                        unfocusedBorderColor = SubtleBorderGrey
                     )
                 )
 
@@ -250,20 +264,24 @@ fun AddEditExpenseScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     quickNoteOptions.forEach { suggestion ->
+                        val isSelected = noteText.equals(suggestion, ignoreCase = true)
                         SuggestionChip(
                             onClick = { noteText = suggestion },
                             label = {
                                 Text(
                                     text = suggestion,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = MainBlack
                                 )
                             },
                             colors = SuggestionChipDefaults.suggestionChipColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer
+                                containerColor = if (isSelected) SelectedPillGrey else SoftCardGrey
                             ),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (isSelected) MainBlack else SubtleBorderGrey
+                            )
                         )
                     }
                 }
@@ -274,18 +292,20 @@ fun AddEditExpenseScreen(
                 Text(
                     text = "Date",
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = MainBlack
                 )
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .pressScale(dateCardInteraction)
                         .clip(RoundedCornerShape(14.dp))
-                        .clickable { showDatePicker = true },
+                        .clickable(
+                            interactionSource = dateCardInteraction,
+                            indication = null
+                        ) { showDatePicker = true },
                     shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    ),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    colors = CardDefaults.cardColors(containerColor = SoftCardGrey),
+                    border = BorderStroke(1.dp, SubtleBorderGrey)
                 ) {
                     Row(
                         modifier = Modifier
@@ -301,20 +321,20 @@ fun AddEditExpenseScreen(
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_today),
                                 contentDescription = "Select date",
-                                tint = MaterialTheme.colorScheme.onSurface,
+                                tint = MainBlack,
                                 modifier = Modifier.size(22.dp)
                             )
                             Text(
                                 text = formattedDateDisplay,
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MainBlack
                             )
                         }
                         Text(
                             text = "Change",
                             style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MutedGrey
                         )
                     }
                 }
@@ -322,7 +342,7 @@ fun AddEditExpenseScreen(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            // Big Save button (black/white high contrast)
+            // Save button (black accent button with white text + 0.96 press scale)
             Button(
                 onClick = {
                     if (isSaving) return@Button
@@ -336,13 +356,15 @@ fun AddEditExpenseScreen(
                     onSave(expenseId, parsed, finalNote, dateKey)
                 },
                 enabled = !isSaving,
+                interactionSource = saveInteraction,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
+                    .height(56.dp)
+                    .pressScale(saveInteraction),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
+                    containerColor = MainBlack,
+                    contentColor = PureWhite
                 )
             ) {
                 Text(
@@ -355,24 +377,29 @@ fun AddEditExpenseScreen(
             if (isEditing && existing != null) {
                 OutlinedButton(
                     onClick = { showDeleteDialog = true },
+                    interactionSource = deleteInteraction,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp),
+                        .height(52.dp)
+                        .pressScale(deleteInteraction),
                     shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    border = BorderStroke(1.dp, SubtleBorderGrey),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.onBackground
+                        containerColor = SoftCardGrey,
+                        contentColor = MainBlack
                     )
                 ) {
                     Icon(
                         imageVector = Icons.Default.Delete,
                         contentDescription = null,
+                        tint = MainBlack,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Delete Expense",
-                        style = MaterialTheme.typography.labelLarge
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MainBlack
                     )
                 }
             }
@@ -394,19 +421,12 @@ fun AddEditExpenseScreen(
                         showDatePicker = false
                     }
                 ) {
-                    Text(
-                        text = "OK",
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    Text(text = "OK", fontWeight = FontWeight.SemiBold, color = MainBlack)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text(
-                        text = "Cancel",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Text(text = "Cancel", color = MutedGrey)
                 }
             }
         ) {
