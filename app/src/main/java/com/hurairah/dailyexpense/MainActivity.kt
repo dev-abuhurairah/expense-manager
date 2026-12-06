@@ -1,15 +1,16 @@
 package com.hurairah.dailyexpense
 
-import android.graphics.Color as AndroidColor
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -34,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -51,11 +53,6 @@ import com.hurairah.dailyexpense.ui.screens.AddEditExpenseScreen
 import com.hurairah.dailyexpense.ui.screens.HistoryScreen
 import com.hurairah.dailyexpense.ui.screens.HomeScreen
 import com.hurairah.dailyexpense.ui.theme.DailyExpenseTheme
-import com.hurairah.dailyexpense.ui.theme.MainBlack
-import com.hurairah.dailyexpense.ui.theme.MutedGrey
-import com.hurairah.dailyexpense.ui.theme.PureWhite
-import com.hurairah.dailyexpense.ui.theme.SelectedPillGrey
-import com.hurairah.dailyexpense.ui.theme.SubtleBorderGrey
 
 private object Routes {
     const val HOME = "home"
@@ -70,21 +67,14 @@ private object Routes {
 private const val SCREEN_TRANSITION_MS = 350
 private const val ADD_SCREEN_ENTER_MS = 380
 private const val ADD_SCREEN_EXIT_MS = 320
-private const val ABOUT_FADE_MS = 300
+private const val ABOUT_TRANSITION_MS = 300
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(
-                AndroidColor.TRANSPARENT,
-                AndroidColor.TRANSPARENT
-            ),
-            navigationBarStyle = SystemBarStyle.light(
-                AndroidColor.TRANSPARENT,
-                AndroidColor.TRANSPARENT
-            )
-        )
+        enableEdgeToEdge()
+        enableHighRefreshRate()
 
         val app = application as DailyExpenseApplication
         val factory = ExpenseViewModel.Factory(app.repository)
@@ -93,6 +83,22 @@ class MainActivity : ComponentActivity() {
             DailyExpenseTheme {
                 DailyExpenseApp(viewModelFactory = factory)
             }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun enableHighRefreshRate() {
+        val currentDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display
+        } else {
+            windowManager.defaultDisplay
+        } ?: return
+
+        val highestMode = currentDisplay.supportedModes.maxByOrNull { it.refreshRate } ?: return
+        val params = window.attributes
+        if (params.preferredDisplayModeId != highestMode.modeId) {
+            params.preferredDisplayModeId = highestMode.modeId
+            window.attributes = params
         }
     }
 }
@@ -117,21 +123,18 @@ private fun DailyExpenseApp(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val homeState by viewModel.homeUiState.collectAsStateWithLifecycle()
-    val historyState by viewModel.historyUiState.collectAsStateWithLifecycle()
-
     val showBottomBar = currentRoute == Routes.HOME || currentRoute == Routes.HISTORY
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = PureWhite,
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (showBottomBar) {
                 Column {
-                    HorizontalDivider(thickness = 1.dp, color = SubtleBorderGrey)
+                    HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
                     NavigationBar(
-                        containerColor = PureWhite,
+                        containerColor = MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp
                     ) {
                         NavigationBarItem(
@@ -156,11 +159,11 @@ private fun DailyExpenseApp(
                                 )
                             },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MainBlack,
-                                selectedTextColor = MainBlack,
-                                indicatorColor = SelectedPillGrey,
-                                unselectedIconColor = MutedGrey,
-                                unselectedTextColor = MutedGrey
+                                selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         )
                         NavigationBarItem(
@@ -185,11 +188,11 @@ private fun DailyExpenseApp(
                                 )
                             },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MainBlack,
-                                selectedTextColor = MainBlack,
-                                indicatorColor = SelectedPillGrey,
-                                unselectedIconColor = MutedGrey,
-                                unselectedTextColor = MutedGrey
+                                selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         )
                     }
@@ -206,35 +209,52 @@ private fun DailyExpenseApp(
                 navController = navController,
                 startDestination = Routes.HOME,
                 enterTransition = {
-                    fadeIn(animationSpec = tween(SCREEN_TRANSITION_MS, easing = FastOutSlowInEasing)) +
+                    fadeIn(tween(SCREEN_TRANSITION_MS, easing = FastOutSlowInEasing)) +
                         slideInHorizontally(
                             animationSpec = tween(SCREEN_TRANSITION_MS, easing = FastOutSlowInEasing),
                             initialOffsetX = { it / 16 }
+                        ) +
+                        scaleIn(
+                            animationSpec = tween(SCREEN_TRANSITION_MS, easing = FastOutSlowInEasing),
+                            initialScale = 0.96f
                         )
                 },
                 exitTransition = {
-                    fadeOut(animationSpec = tween(SCREEN_TRANSITION_MS, easing = FastOutSlowInEasing)) +
+                    fadeOut(tween(SCREEN_TRANSITION_MS, easing = FastOutSlowInEasing)) +
                         slideOutHorizontally(
                             animationSpec = tween(SCREEN_TRANSITION_MS, easing = FastOutSlowInEasing),
                             targetOffsetX = { -it / 16 }
+                        ) +
+                        scaleOut(
+                            animationSpec = tween(SCREEN_TRANSITION_MS, easing = FastOutSlowInEasing),
+                            targetScale = 0.96f
                         )
                 },
                 popEnterTransition = {
-                    fadeIn(animationSpec = tween(SCREEN_TRANSITION_MS, easing = FastOutSlowInEasing)) +
+                    fadeIn(tween(SCREEN_TRANSITION_MS, easing = FastOutSlowInEasing)) +
                         slideInHorizontally(
                             animationSpec = tween(SCREEN_TRANSITION_MS, easing = FastOutSlowInEasing),
                             initialOffsetX = { -it / 16 }
+                        ) +
+                        scaleIn(
+                            animationSpec = tween(SCREEN_TRANSITION_MS, easing = FastOutSlowInEasing),
+                            initialScale = 0.96f
                         )
                 },
                 popExitTransition = {
-                    fadeOut(animationSpec = tween(SCREEN_TRANSITION_MS, easing = FastOutSlowInEasing)) +
+                    fadeOut(tween(SCREEN_TRANSITION_MS, easing = FastOutSlowInEasing)) +
                         slideOutHorizontally(
                             animationSpec = tween(SCREEN_TRANSITION_MS, easing = FastOutSlowInEasing),
                             targetOffsetX = { it / 16 }
+                        ) +
+                        scaleOut(
+                            animationSpec = tween(SCREEN_TRANSITION_MS, easing = FastOutSlowInEasing),
+                            targetScale = 0.96f
                         )
                 }
             ) {
                 composable(Routes.HOME) {
+                    val homeState by viewModel.homeUiState.collectAsStateWithLifecycle()
                     HomeScreen(
                         uiState = homeState,
                         onAddClick = { navController.navigate(Routes.addRoute()) },
@@ -251,13 +271,16 @@ private fun DailyExpenseApp(
                     )
                 }
 
+                // Lazy-loaded only when user opens History tab
                 composable(Routes.HISTORY) {
+                    val historyState by viewModel.historyUiState.collectAsStateWithLifecycle()
                     HistoryScreen(
                         uiState = historyState,
                         onPreviousMonth = { viewModel.shiftHistoryMonth(-1) },
                         onNextMonth = { viewModel.shiftHistoryMonth(1) },
                         onPickDate = { dateKey -> viewModel.selectHistoryDate(dateKey) },
                         onClearDateFilter = { viewModel.clearHistoryDateFilter() },
+                        onLoadMore = { viewModel.loadMoreHistory() },
                         onEditExpense = { expense ->
                             navController.navigate(Routes.editRoute(expense.id))
                         },
@@ -270,19 +293,36 @@ private fun DailyExpenseApp(
                     )
                 }
 
+                // Lazy-loaded with fade + scale transition
                 composable(
                     route = Routes.ABOUT,
                     enterTransition = {
-                        fadeIn(animationSpec = tween(ABOUT_FADE_MS, easing = FastOutSlowInEasing))
+                        fadeIn(tween(ABOUT_TRANSITION_MS, easing = FastOutSlowInEasing)) +
+                            scaleIn(
+                                animationSpec = tween(ABOUT_TRANSITION_MS, easing = FastOutSlowInEasing),
+                                initialScale = 0.94f
+                            )
                     },
                     exitTransition = {
-                        fadeOut(animationSpec = tween(ABOUT_FADE_MS, easing = FastOutSlowInEasing))
+                        fadeOut(tween(ABOUT_TRANSITION_MS, easing = FastOutSlowInEasing)) +
+                            scaleOut(
+                                animationSpec = tween(ABOUT_TRANSITION_MS, easing = FastOutSlowInEasing),
+                                targetScale = 0.94f
+                            )
                     },
                     popEnterTransition = {
-                        fadeIn(animationSpec = tween(ABOUT_FADE_MS, easing = FastOutSlowInEasing))
+                        fadeIn(tween(ABOUT_TRANSITION_MS, easing = FastOutSlowInEasing)) +
+                            scaleIn(
+                                animationSpec = tween(ABOUT_TRANSITION_MS, easing = FastOutSlowInEasing),
+                                initialScale = 0.94f
+                            )
                     },
                     popExitTransition = {
-                        fadeOut(animationSpec = tween(ABOUT_FADE_MS, easing = FastOutSlowInEasing))
+                        fadeOut(tween(ABOUT_TRANSITION_MS, easing = FastOutSlowInEasing)) +
+                            scaleOut(
+                                animationSpec = tween(ABOUT_TRANSITION_MS, easing = FastOutSlowInEasing),
+                                targetScale = 0.94f
+                            )
                     }
                 ) {
                     AboutScreen(
@@ -319,13 +359,13 @@ private fun DailyExpenseApp(
                     AddEditExpenseScreen(
                         expenseId = if (expenseId > 0L) expenseId else null,
                         loadExpense = { id -> viewModel.getExpenseById(id) },
-                        onSave = { id, amount, note, dateKey ->
+                        onSave = { id, amount, note, dateKey, onSaved ->
                             viewModel.saveExpense(
                                 expenseId = id,
                                 amount = amount,
                                 note = note,
                                 dateKey = dateKey,
-                                onDone = { navController.popBackStack() }
+                                onDone = onSaved
                             )
                         },
                         onDelete = { expense ->

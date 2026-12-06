@@ -16,8 +16,11 @@ class ExpenseRepository(private val dao: ExpenseDao) {
     fun observeTotalByDate(dateKey: String): Flow<Double> =
         dao.observeTotalByDate(dateKey).flowOn(Dispatchers.IO)
 
-    fun observeExpensesByMonth(monthKey: String): Flow<List<ExpenseEntity>> =
-        dao.observeExpensesByMonth(monthKey).flowOn(Dispatchers.IO)
+    fun observeExpensesByMonth(monthKey: String, limit: Int): Flow<List<ExpenseEntity>> =
+        dao.observeExpensesByMonth(monthKey, limit).flowOn(Dispatchers.IO)
+
+    fun observeCountByMonth(monthKey: String): Flow<Int> =
+        dao.observeCountByMonth(monthKey).flowOn(Dispatchers.IO)
 
     fun observeTotalByMonth(monthKey: String): Flow<Double> =
         dao.observeTotalByMonth(monthKey).flowOn(Dispatchers.IO)

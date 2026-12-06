@@ -45,11 +45,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hurairah.dailyexpense.R
 import com.hurairah.dailyexpense.ui.components.pressScale
-import com.hurairah.dailyexpense.ui.theme.MainBlack
-import com.hurairah.dailyexpense.ui.theme.MutedGrey
-import com.hurairah.dailyexpense.ui.theme.PureWhite
-import com.hurairah.dailyexpense.ui.theme.SoftCardGrey
-import com.hurairah.dailyexpense.ui.theme.SubtleBorderGrey
 
 private const val WHATSAPP_URL = "https://wa.me/923467922243"
 
@@ -63,18 +58,20 @@ fun AboutScreen(
     val cardInteraction = remember { MutableInteractionSource() }
     val buttonInteraction = remember { MutableInteractionSource() }
 
-    val openWhatsApp: () -> Unit = {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(WHATSAPP_URL))
-        try {
-            context.startActivity(intent)
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(context, "No app available to open WhatsApp link", Toast.LENGTH_SHORT).show()
+    val openWhatsApp: () -> Unit = remember(context) {
+        {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(WHATSAPP_URL))
+            try {
+                context.startActivity(intent)
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(context, "No app available to open WhatsApp link", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = PureWhite,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             Column {
                 TopAppBar(
@@ -82,7 +79,7 @@ fun AboutScreen(
                         Text(
                             text = "About",
                             style = MaterialTheme.typography.titleLarge,
-                            color = MainBlack
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     },
                     navigationIcon = {
@@ -90,13 +87,15 @@ fun AboutScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = "Back",
-                                tint = MainBlack
+                                tint = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = PureWhite)
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background
+                    )
                 )
-                HorizontalDivider(thickness = 1.dp, color = SubtleBorderGrey)
+                HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
             }
         }
     ) { innerPadding ->
@@ -111,8 +110,10 @@ fun AboutScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = SoftCardGrey),
-                border = BorderStroke(1.dp, SubtleBorderGrey)
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Column(
                     modifier = Modifier
@@ -124,12 +125,12 @@ fun AboutScreen(
                     Text(
                         text = "Daily Expense",
                         style = MaterialTheme.typography.headlineMedium,
-                        color = MainBlack
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = "Simple offline personal expense tracker in PKR.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MutedGrey,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -138,8 +139,10 @@ fun AboutScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = SoftCardGrey),
-                border = BorderStroke(1.dp, SubtleBorderGrey)
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Column(
                     modifier = Modifier
@@ -150,12 +153,12 @@ fun AboutScreen(
                     Text(
                         text = "Developer",
                         style = MaterialTheme.typography.titleSmall,
-                        color = MutedGrey
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
                         text = "App developed by Abu Hurairah",
                         style = MaterialTheme.typography.titleMedium,
-                        color = MainBlack
+                        color = MaterialTheme.colorScheme.onSurface
                     )
 
                     Spacer(modifier = Modifier.height(2.dp))
@@ -171,8 +174,10 @@ fun AboutScreen(
                                 onClick = openWhatsApp
                             ),
                         shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = PureWhite),
-                        border = BorderStroke(1.dp, SubtleBorderGrey)
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.background
+                        ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) {
                         Row(
                             modifier = Modifier
@@ -188,20 +193,20 @@ fun AboutScreen(
                                 Icon(
                                     painter = painterResource(id = R.drawable.ic_chat),
                                     contentDescription = "WhatsApp",
-                                    tint = MainBlack,
+                                    tint = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.size(22.dp)
                                 )
                                 Text(
                                     text = "WhatsApp: 03467922243",
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Medium,
-                                    color = MainBlack
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                             Text(
                                 text = "Chat",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = MutedGrey
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -215,8 +220,8 @@ fun AboutScreen(
                             .pressScale(buttonInteraction),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MainBlack,
-                            contentColor = PureWhite
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
                         )
                     ) {
                         Text(
@@ -233,7 +238,7 @@ fun AboutScreen(
             Text(
                 text = "All data stays offline on your phone.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MutedGrey,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
         }

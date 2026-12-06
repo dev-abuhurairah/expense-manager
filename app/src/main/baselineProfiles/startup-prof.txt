@@ -1,0 +1,11 @@
+# Startup DEX layout profile for Daily Expense
+Lcom/hurairah/dailyexpense/DailyExpenseApplication;
+HSPLcom/hurairah/dailyexpense/DailyExpenseApplication;->onCreate()V
+Lcom/hurairah/dailyexpense/MainActivity;
+HSPLcom/hurairah/dailyexpense/MainActivity;->onCreate(Landroid/os/Bundle;)V
+Lcom/hurairah/dailyexpense/data/ExpenseDatabase;
+Lcom/hurairah/dailyexpense/data/ExpenseDao;
+Lcom/hurairah/dailyexpense/data/ExpenseEntity;
+Lcom/hurairah/dailyexpense/data/ExpenseRepository;
+Lcom/hurairah/dailyexpense/ui/ExpenseViewModel;
+Lcom/hurairah/dailyexpense/util/Formatters;

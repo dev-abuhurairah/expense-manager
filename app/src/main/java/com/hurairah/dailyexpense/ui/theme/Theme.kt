@@ -1,9 +1,16 @@
 package com.hurairah.dailyexpense.ui.theme
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -18,36 +25,67 @@ val PoppinsFontFamily = FontFamily(
     Font(R.font.poppins_semibold, FontWeight.SemiBold)
 )
 
-val PureWhite = Color(0xFFFFFFFF)
-val SoftCardGrey = Color(0xFFF5F5F5)
-val SubtleBorderGrey = Color(0xFFE5E5E5)
-val SelectedPillGrey = Color(0xFFEBEBEB)
-val MainBlack = Color(0xFF111111)
-val MutedGrey = Color(0xFF6B6B6B)
+private val PureWhite = Color(0xFFFFFFFF)
+private val PureBlack = Color(0xFF000000)
 
-private val LightMonochromeColorScheme = lightColorScheme(
-    primary = MainBlack,
+private val LightCardGrey = Color(0xFFF5F5F5)
+private val LightBorderGrey = Color(0xFFE4E4E4)
+private val LightPillGrey = Color(0xFFEBEBEB)
+private val LightMutedGrey = Color(0xFF6B6B6B)
+
+private val DarkCardGrey = Color(0xFF1A1A1A)
+private val DarkBorderGrey = Color(0xFF2B2B2B)
+private val DarkPillGrey = Color(0xFF262626)
+private val DarkMutedGrey = Color(0xFFA3A3A3)
+
+private val LightColorScheme = lightColorScheme(
+    primary = PureBlack,
     onPrimary = PureWhite,
-    primaryContainer = SoftCardGrey,
-    onPrimaryContainer = MainBlack,
-    secondary = MainBlack,
+    primaryContainer = LightCardGrey,
+    onPrimaryContainer = PureBlack,
+    secondary = PureBlack,
     onSecondary = PureWhite,
-    secondaryContainer = SelectedPillGrey,
-    onSecondaryContainer = MainBlack,
+    secondaryContainer = LightPillGrey,
+    onSecondaryContainer = PureBlack,
     background = PureWhite,
-    onBackground = MainBlack,
+    onBackground = PureBlack,
     surface = PureWhite,
-    onSurface = MainBlack,
-    surfaceVariant = SoftCardGrey,
-    onSurfaceVariant = MutedGrey,
-    outline = SubtleBorderGrey,
-    outlineVariant = SubtleBorderGrey,
-    inverseSurface = SelectedPillGrey,
-    inverseOnSurface = MainBlack,
-    error = MainBlack,
+    onSurface = PureBlack,
+    surfaceVariant = LightCardGrey,
+    onSurfaceVariant = LightMutedGrey,
+    outline = LightBorderGrey,
+    outlineVariant = LightBorderGrey,
+    inverseSurface = LightPillGrey,
+    inverseOnSurface = PureBlack,
+    error = PureBlack,
     onError = PureWhite,
-    errorContainer = SelectedPillGrey,
-    onErrorContainer = MainBlack
+    errorContainer = LightPillGrey,
+    onErrorContainer = PureBlack
+)
+
+private val DarkColorScheme = darkColorScheme(
+    primary = PureWhite,
+    onPrimary = PureBlack,
+    primaryContainer = DarkCardGrey,
+    onPrimaryContainer = PureWhite,
+    secondary = PureWhite,
+    onSecondary = PureBlack,
+    secondaryContainer = DarkPillGrey,
+    onSecondaryContainer = PureWhite,
+    background = PureBlack,
+    onBackground = PureWhite,
+    surface = PureBlack,
+    onSurface = PureWhite,
+    surfaceVariant = DarkCardGrey,
+    onSurfaceVariant = DarkMutedGrey,
+    outline = DarkBorderGrey,
+    outlineVariant = DarkBorderGrey,
+    inverseSurface = DarkPillGrey,
+    inverseOnSurface = PureWhite,
+    error = PureWhite,
+    onError = PureBlack,
+    errorContainer = DarkPillGrey,
+    onErrorContainer = PureWhite
 )
 
 private val DailyExpenseTypography = Typography(
@@ -126,11 +164,49 @@ private val DailyExpenseTypography = Typography(
 )
 
 @Composable
+private fun animatedColor(target: Color): Color {
+    val color by animateColorAsState(
+        targetValue = target,
+        animationSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing),
+        label = "themeColorCrossfade"
+    )
+    return color
+}
+
+@Composable
+private fun animateColorScheme(target: ColorScheme): ColorScheme {
+    return target.copy(
+        primary = animatedColor(target.primary),
+        onPrimary = animatedColor(target.onPrimary),
+        primaryContainer = animatedColor(target.primaryContainer),
+        onPrimaryContainer = animatedColor(target.onPrimaryContainer),
+        secondary = animatedColor(target.secondary),
+        onSecondary = animatedColor(target.onSecondary),
+        secondaryContainer = animatedColor(target.secondaryContainer),
+        onSecondaryContainer = animatedColor(target.onSecondaryContainer),
+        background = animatedColor(target.background),
+        onBackground = animatedColor(target.onBackground),
+        surface = animatedColor(target.surface),
+        onSurface = animatedColor(target.onSurface),
+        surfaceVariant = animatedColor(target.surfaceVariant),
+        onSurfaceVariant = animatedColor(target.onSurfaceVariant),
+        outline = animatedColor(target.outline),
+        outlineVariant = animatedColor(target.outlineVariant),
+        inverseSurface = animatedColor(target.inverseSurface),
+        inverseOnSurface = animatedColor(target.inverseOnSurface)
+    )
+}
+
+@Composable
 fun DailyExpenseTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
+    val targetScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val animatedScheme = animateColorScheme(targetScheme)
+
     MaterialTheme(
-        colorScheme = LightMonochromeColorScheme,
+        colorScheme = animatedScheme,
         typography = DailyExpenseTypography,
         content = content
     )

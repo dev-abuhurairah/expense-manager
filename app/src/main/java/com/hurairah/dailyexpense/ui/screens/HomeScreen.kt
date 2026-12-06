@@ -6,7 +6,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -20,9 +19,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -38,14 +37,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,8 +51,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -63,16 +60,15 @@ import androidx.compose.ui.unit.sp
 import com.hurairah.dailyexpense.R
 import com.hurairah.dailyexpense.data.ExpenseEntity
 import com.hurairah.dailyexpense.ui.HomeUiState
+import com.hurairah.dailyexpense.ui.components.AnimatedEmptyState
 import com.hurairah.dailyexpense.ui.components.AnimatedPkrTotalText
+import com.hurairah.dailyexpense.ui.components.AnimatedUndoSnackbarHost
 import com.hurairah.dailyexpense.ui.components.DeleteExpenseDialog
 import com.hurairah.dailyexpense.ui.components.ExpenseItemCard
-import com.hurairah.dailyexpense.ui.theme.MainBlack
-import com.hurairah.dailyexpense.ui.theme.MutedGrey
+import com.hurairah.dailyexpense.ui.components.showFiveSecondUndoSnackbar
 import com.hurairah.dailyexpense.ui.theme.PoppinsFontFamily
-import com.hurairah.dailyexpense.ui.theme.PureWhite
-import com.hurairah.dailyexpense.ui.theme.SoftCardGrey
-import com.hurairah.dailyexpense.ui.theme.SubtleBorderGrey
 import com.hurairah.dailyexpense.util.Formatters
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -88,7 +84,34 @@ fun HomeScreen(
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
     var expensePendingDelete by remember { mutableStateOf<ExpenseEntity?>(null) }
+    var isOpeningAdd by remember { mutableStateOf(false) }
+
+    // Reset + morph state whenever HomeScreen resumes composition
+    LaunchedEffect(Unit) {
+        isOpeningAdd = false
+    }
+
+    val scrollFraction by remember {
+        derivedStateOf {
+            if (listState.firstVisibleItemIndex > 0) {
+                1f
+            } else {
+                (listState.firstVisibleItemScrollOffset / 180f).coerceIn(0f, 1f)
+            }
+        }
+    }
+    val titleScale by animateFloatAsState(
+        targetValue = 1f - 0.10f * scrollFraction,
+        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+        label = "homeTitleScale"
+    )
+    val titleAlpha by animateFloatAsState(
+        targetValue = 1f - 0.25f * scrollFraction,
+        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+        label = "homeTitleAlpha"
+    )
 
     val formattedTodayDate = remember(uiState.todayDateKey) {
         Formatters.formatFullDate(uiState.todayDateKey)
@@ -112,32 +135,26 @@ fun HomeScreen(
         targetValue = if (isFabPressed) 0.90f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
+            stiffness = Spring.StiffnessMedium
         ),
         label = "fabSpringScale"
     )
+    val fabRotation by animateFloatAsState(
+        targetValue = if (isOpeningAdd) 45f else 0f,
+        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+        label = "fabMorphRotation"
+    )
 
-    val triggerSwipeDelete: (ExpenseEntity) -> Unit = remember(onDeleteExpense, onRestoreExpense) {
-        { expense ->
-            onDeleteExpense(expense)
-            scope.launch {
-                snackbarHostState.currentSnackbarData?.dismiss()
-                val result = snackbarHostState.showSnackbar(
-                    message = "Deleted \"${expense.note.ifBlank { "Expense" }}\"",
-                    actionLabel = "Undo",
-                    duration = SnackbarDuration.Short
-                )
-                if (result == SnackbarResult.ActionPerformed) {
-                    onRestoreExpense(expense)
-                }
-            }
+    val handleRequestDelete = remember {
+        { expense: ExpenseEntity ->
+            expensePendingDelete = expense
         }
     }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = PureWhite,
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { AnimatedUndoSnackbarHost(hostState = snackbarHostState) },
         topBar = {
             Column {
                 TopAppBar(
@@ -145,7 +162,13 @@ fun HomeScreen(
                         Text(
                             text = "Daily Expense",
                             style = MaterialTheme.typography.titleLarge,
-                            color = MainBlack
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.graphicsLayer {
+                                scaleX = titleScale
+                                scaleY = titleScale
+                                alpha = titleAlpha
+                                transformOrigin = TransformOrigin(0f, 0.5f)
+                            }
                         )
                     },
                     actions = {
@@ -153,18 +176,28 @@ fun HomeScreen(
                             Icon(
                                 imageVector = Icons.Default.Info,
                                 contentDescription = "About",
-                                tint = MainBlack
+                                tint = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = PureWhite)
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background
+                    )
                 )
-                HorizontalDivider(thickness = 1.dp, color = SubtleBorderGrey)
+                HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
             }
         },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = onAddClick,
+                onClick = {
+                    if (!isOpeningAdd) {
+                        isOpeningAdd = true
+                        scope.launch {
+                            delay(140L)
+                            onAddClick()
+                        }
+                    }
+                },
                 interactionSource = fabInteractionSource,
                 modifier = Modifier
                     .size(66.dp)
@@ -173,14 +206,16 @@ fun HomeScreen(
                         scaleY = fabScale
                     },
                 shape = CircleShape,
-                containerColor = MainBlack,
-                contentColor = PureWhite,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
                 elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 3.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
                     contentDescription = "Add expense",
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier
+                        .size(32.dp)
+                        .graphicsLayer { rotationZ = fabRotation }
                 )
             }
         }
@@ -193,12 +228,14 @@ fun HomeScreen(
         ) {
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Light grey summary card with black total text (no big black area)
+            // Today's spending card (#F5F5F5 light / #1A1A1A dark)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = SoftCardGrey),
-                border = BorderStroke(1.dp, SubtleBorderGrey),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(
@@ -213,12 +250,12 @@ fun HomeScreen(
                     ) {
                         Text(
                             text = "Today's Spending",
-                            color = MutedGrey,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
                             text = formattedTodayDate,
-                            color = MutedGrey,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -227,7 +264,7 @@ fun HomeScreen(
 
                     AnimatedPkrTotalText(
                         targetAmount = uiState.todayTotal,
-                        color = MainBlack,
+                        color = MaterialTheme.colorScheme.onSurface,
                         style = MaterialTheme.typography.displayLarge.copy(
                             fontFamily = PoppinsFontFamily,
                             fontWeight = FontWeight.SemiBold,
@@ -236,19 +273,11 @@ fun HomeScreen(
                         )
                     )
 
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    HorizontalDivider(
-                        modifier = Modifier.width(36.dp),
-                        thickness = 2.dp,
-                        color = MainBlack
-                    )
-
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
                         text = expenseCountLabel,
-                        color = MutedGrey,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
@@ -264,13 +293,13 @@ fun HomeScreen(
                 Text(
                     text = "Today's Expenses",
                     style = MaterialTheme.typography.titleLarge,
-                    color = MainBlack
+                    color = MaterialTheme.colorScheme.onBackground
                 )
                 if (hasExpenses) {
                     Text(
                         text = "Tap edit · Swipe delete",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MutedGrey
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -284,38 +313,14 @@ fun HomeScreen(
                         .weight(1f),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(68.dp)
-                                .background(SoftCardGrey, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_receipt),
-                                contentDescription = null,
-                                tint = MainBlack,
-                                modifier = Modifier.size(30.dp)
-                            )
-                        }
-                        Text(
-                            text = "No expenses today",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MainBlack
-                        )
-                        Text(
-                            text = "Tap the + button to add your first expense.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MutedGrey,
-                            textAlign = TextAlign.Center
-                        )
-                    }
+                    AnimatedEmptyState(
+                        iconRes = R.drawable.ic_receipt,
+                        subtitle = "Tap the + button to add your first expense."
+                    )
                 }
             } else {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
@@ -330,9 +335,10 @@ fun HomeScreen(
                         ExpenseItemCard(
                             expense = expense,
                             index = index,
+                            isHighlighted = expense.id == uiState.recentlyAddedId,
+                            isPendingDelete = expensePendingDelete?.id == expense.id,
                             onClick = onEditExpense,
-                            onLongPress = { expensePendingDelete = it },
-                            onSwipeDelete = triggerSwipeDelete,
+                            onRequestDelete = handleRequestDelete,
                             modifier = Modifier.animateItem(
                                 fadeInSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
                                 placementSpec = tween(durationMillis = 350, easing = FastOutSlowInEasing),
@@ -346,7 +352,7 @@ fun HomeScreen(
             Text(
                 text = "Developed by Abu Hurairah",
                 style = MaterialTheme.typography.bodySmall,
-                color = MutedGrey,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -359,8 +365,13 @@ fun HomeScreen(
         DeleteExpenseDialog(
             expense = target,
             onConfirm = {
-                onDeleteExpense(target)
                 expensePendingDelete = null
+                onDeleteExpense(target)
+                showFiveSecondUndoSnackbar(
+                    scope = scope,
+                    snackbarHostState = snackbarHostState,
+                    onUndo = { onRestoreExpense(target) }
+                )
             },
             onDismiss = { expensePendingDelete = null }
         )

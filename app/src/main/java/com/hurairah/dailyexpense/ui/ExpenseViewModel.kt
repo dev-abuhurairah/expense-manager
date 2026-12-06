@@ -9,6 +9,7 @@ import com.hurairah.dailyexpense.data.ExpenseRepository
 import com.hurairah.dailyexpense.util.Formatters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,11 +19,14 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+private const val HISTORY_PAGE_SIZE = 100
+
 @Immutable
 data class HomeUiState(
     val todayDateKey: String = Formatters.todayDateKey(),
     val todayTotal: Double = 0.0,
-    val todayExpenses: List<ExpenseEntity> = emptyList()
+    val todayExpenses: List<ExpenseEntity> = emptyList(),
+    val recentlyAddedId: Long? = null
 )
 
 @Immutable
@@ -37,7 +41,9 @@ data class HistoryUiState(
     val selectedMonthKey: String = Formatters.currentMonthKey(),
     val selectedDateFilter: String? = null,
     val monthTotal: Double = 0.0,
-    val dayGroups: List<DayExpenseGroup> = emptyList()
+    val dayGroups: List<DayExpenseGroup> = emptyList(),
+    val hasMore: Boolean = false,
+    val recentlyAddedId: Long? = null
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -48,6 +54,8 @@ class ExpenseViewModel(
     private val todayDateKeyFlow = MutableStateFlow(Formatters.todayDateKey())
     private val selectedMonthKeyFlow = MutableStateFlow(Formatters.currentMonthKey())
     private val selectedDateFilterFlow = MutableStateFlow<String?>(null)
+    private val historyLimitFlow = MutableStateFlow(HISTORY_PAGE_SIZE)
+    private val recentlyAddedIdFlow = MutableStateFlow<Long?>(null)
 
     private val todayExpensesFlow = todayDateKeyFlow.flatMapLatest { dateKey ->
         repository.observeExpensesByDate(dateKey)
@@ -60,12 +68,14 @@ class ExpenseViewModel(
     val homeUiState: StateFlow<HomeUiState> = combine(
         todayDateKeyFlow,
         todayTotalFlow,
-        todayExpensesFlow
-    ) { dateKey, total, expenses ->
+        todayExpensesFlow,
+        recentlyAddedIdFlow
+    ) { dateKey, total, expenses, recentId ->
         HomeUiState(
             todayDateKey = dateKey,
             todayTotal = total,
-            todayExpenses = expenses
+            todayExpenses = expenses,
+            recentlyAddedId = recentId
         )
     }.stateIn(
         scope = viewModelScope,
@@ -73,8 +83,17 @@ class ExpenseViewModel(
         initialValue = HomeUiState()
     )
 
-    private val monthExpensesFlow = selectedMonthKeyFlow.flatMapLatest { monthKey ->
-        repository.observeExpensesByMonth(monthKey)
+    private val monthExpensesFlow = combine(
+        selectedMonthKeyFlow,
+        historyLimitFlow
+    ) { monthKey, limit ->
+        monthKey to limit
+    }.flatMapLatest { (monthKey, limit) ->
+        repository.observeExpensesByMonth(monthKey, limit)
+    }
+
+    private val monthCountFlow = selectedMonthKeyFlow.flatMapLatest { monthKey ->
+        repository.observeCountByMonth(monthKey)
     }
 
     private val monthTotalFlow = selectedMonthKeyFlow.flatMapLatest { monthKey ->
@@ -90,8 +109,20 @@ class ExpenseViewModel(
         selectedDateFilterFlow,
         monthTotalFlow,
         monthDailyTotalsFlow,
-        monthExpensesFlow
-    ) { monthKey, dateFilter, monthTotal, dailyTotals, monthExpenses ->
+        monthExpensesFlow,
+        monthCountFlow,
+        recentlyAddedIdFlow
+    ) { values ->
+        val monthKey = values[0] as String
+        val dateFilter = values[1] as String?
+        val monthTotal = values[2] as Double
+        @Suppress("UNCHECKED_CAST")
+        val dailyTotals = values[3] as List<com.hurairah.dailyexpense.data.DailyTotal>
+        @Suppress("UNCHECKED_CAST")
+        val monthExpenses = values[4] as List<ExpenseEntity>
+        val totalMonthCount = values[5] as Int
+        val recentId = values[6] as Long?
+
         val dailyTotalMap = dailyTotals.associate { it.dateKey to it.total }
 
         val groups = if (dateFilter != null) {
@@ -121,7 +152,9 @@ class ExpenseViewModel(
             selectedMonthKey = monthKey,
             selectedDateFilter = dateFilter,
             monthTotal = monthTotal,
-            dayGroups = groups
+            dayGroups = groups,
+            hasMore = dateFilter == null && monthExpenses.size < totalMonthCount,
+            recentlyAddedId = recentId
         )
     }
         .flowOn(Dispatchers.Default)
@@ -140,6 +173,7 @@ class ExpenseViewModel(
 
     fun shiftHistoryMonth(deltaMonths: Int) {
         selectedDateFilterFlow.value = null
+        historyLimitFlow.value = HISTORY_PAGE_SIZE
         selectedMonthKeyFlow.value = Formatters.shiftMonthKey(selectedMonthKeyFlow.value, deltaMonths)
     }
 
@@ -150,6 +184,10 @@ class ExpenseViewModel(
 
     fun clearHistoryDateFilter() {
         selectedDateFilterFlow.value = null
+    }
+
+    fun loadMoreHistory() {
+        historyLimitFlow.value += HISTORY_PAGE_SIZE
     }
 
     suspend fun getExpenseById(id: Long): ExpenseEntity? {
@@ -193,7 +231,7 @@ class ExpenseViewModel(
                 } else {
                     Formatters.buildTimestampForDate(dateKey)
                 }
-                repository.insert(
+                val newId = repository.insert(
                     ExpenseEntity(
                         amount = amount,
                         note = cleanNote,
@@ -202,8 +240,19 @@ class ExpenseViewModel(
                         timestampMillis = timestamp
                     )
                 )
+                triggerNewItemHighlight(newId)
             }
             onDone()
+        }
+    }
+
+    private fun triggerNewItemHighlight(newId: Long) {
+        recentlyAddedIdFlow.value = newId
+        viewModelScope.launch {
+            delay(1_400L)
+            if (recentlyAddedIdFlow.value == newId) {
+                recentlyAddedIdFlow.value = null
+            }
         }
     }
 
@@ -215,7 +264,8 @@ class ExpenseViewModel(
 
     fun restoreExpense(expense: ExpenseEntity) {
         viewModelScope.launch {
-            repository.insert(expense)
+            val restoredId = repository.insert(expense)
+            triggerNewItemHighlight(restoredId)
         }
     }
 
