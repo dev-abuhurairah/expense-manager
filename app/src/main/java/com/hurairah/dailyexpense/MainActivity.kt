@@ -65,8 +65,8 @@ private object Routes {
 }
 
 private const val SCREEN_TRANSITION_MS = 350
-private const val ADD_SCREEN_ENTER_MS = 380
-private const val ADD_SCREEN_EXIT_MS = 320
+private const val ADD_SCREEN_ENTER_MS = 280
+private const val ADD_SCREEN_EXIT_MS = 260
 private const val ABOUT_TRANSITION_MS = 300
 
 class MainActivity : ComponentActivity() {
@@ -257,8 +257,16 @@ private fun DailyExpenseApp(
                     val homeState by viewModel.homeUiState.collectAsStateWithLifecycle()
                     HomeScreen(
                         uiState = homeState,
-                        onAddClick = { navController.navigate(Routes.addRoute()) },
-                        onAboutClick = { navController.navigate(Routes.ABOUT) },
+                        onAddClick = {
+                            navController.navigate(Routes.addRoute()) {
+                                launchSingleTop = true
+                            }
+                        },
+                        onAboutClick = {
+                            navController.navigate(Routes.ABOUT) {
+                                launchSingleTop = true
+                            }
+                        },
                         onEditExpense = { expense ->
                             navController.navigate(Routes.editRoute(expense.id))
                         },

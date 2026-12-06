@@ -42,7 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +57,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.hurairah.dailyexpense.R
 import com.hurairah.dailyexpense.data.ExpenseEntity
 import com.hurairah.dailyexpense.ui.HomeUiState
@@ -68,8 +71,6 @@ import com.hurairah.dailyexpense.ui.components.ExpenseItemCard
 import com.hurairah.dailyexpense.ui.components.showFiveSecondUndoSnackbar
 import com.hurairah.dailyexpense.ui.theme.PoppinsFontFamily
 import com.hurairah.dailyexpense.util.Formatters
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,9 +89,15 @@ fun HomeScreen(
     var expensePendingDelete by remember { mutableStateOf<ExpenseEntity?>(null) }
     var isOpeningAdd by remember { mutableStateOf(false) }
 
-    // Reset + morph state whenever HomeScreen resumes composition
-    LaunchedEffect(Unit) {
-        isOpeningAdd = false
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                isOpeningAdd = false
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val scrollFraction by remember {
@@ -190,13 +197,8 @@ fun HomeScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
-                    if (!isOpeningAdd) {
-                        isOpeningAdd = true
-                        scope.launch {
-                            delay(140L)
-                            onAddClick()
-                        }
-                    }
+                    isOpeningAdd = true
+                    onAddClick()
                 },
                 interactionSource = fabInteractionSource,
                 modifier = Modifier

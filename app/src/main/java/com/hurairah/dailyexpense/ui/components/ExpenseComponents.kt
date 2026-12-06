@@ -21,6 +21,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +31,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -41,7 +43,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
@@ -50,11 +51,8 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -171,9 +169,10 @@ fun AnimatedPkrTotalText(
 
 /**
  * Expense item card supporting staggered entrance, new-item highlight, press spring scale,
- * tap-to-edit, swipe-to-delete (with growing trash icon & cancel slide-back), and long press.
+ * tap-to-edit, repeatable swipe-to-delete (with growing trash icon & cancel slide-back),
+ * and long press.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ExpenseItemCard(
     expense: ExpenseEntity,
@@ -187,8 +186,10 @@ fun ExpenseItemCard(
     val currentExpense by rememberUpdatedState(expense)
     val currentOnRequestDelete by rememberUpdatedState(onRequestDelete)
     val interactionSource = remember { MutableInteractionSource() }
+    val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val view = LocalView.current
+    val density = LocalDensity.current
 
     val formattedTime = remember(expense.timestampMillis) {
         Formatters.formatTime(expense.timestampMillis)
@@ -210,7 +211,7 @@ fun ExpenseItemCard(
         animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
         label = "itemAlpha"
     )
-    val slideOffsetPx = with(LocalDensity.current) { 18.dp.toPx() }
+    val slideOffsetPx = with(density) { 18.dp.toPx() }
     val enterTranslationY by animateFloatAsState(
         targetValue = if (visible) 0f else slideOffsetPx,
         animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
@@ -236,69 +237,90 @@ fun ExpenseItemCard(
         label = "highlightBorder"
     )
 
-    val dismissState = rememberSwipeToDismissBoxState(
-        confirmValueChange = { value ->
-            if (value == SwipeToDismissBoxValue.EndToStart) {
-                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                currentOnRequestDelete(currentExpense)
-                true
-            } else {
-                false
-            }
-        }
-    )
+    // Smooth GPU-backed horizontal swipe offset (repeatable infinitely, never locks up)
+    val swipeOffsetX = remember { Animatable(0f) }
+    val thresholdPx = with(density) { 80.dp.toPx() }
+    val maxDragPx = with(density) { 128.dp.toPx() }
+    val peekOffsetPx = with(density) { -88.dp.toPx() }
 
-    // If the user taps Cancel in the delete dialog, smoothly slide the item back to its place
-    LaunchedEffect(isPendingDelete) {
-        if (!isPendingDelete && dismissState.currentValue != SwipeToDismissBoxValue.Settled) {
-            dismissState.reset()
+    val draggableState = rememberDraggableState { delta ->
+        scope.launch {
+            val next = (swipeOffsetX.value + delta).coerceIn(-maxDragPx, 0f)
+            swipeOffsetX.snapTo(next)
         }
     }
 
-    SwipeToDismissBox(
-        state = dismissState,
+    // When Cancel is tapped in the dialog, smoothly slide the card back to 0f
+    LaunchedEffect(isPendingDelete) {
+        if (!isPendingDelete && swipeOffsetX.value != 0f) {
+            swipeOffsetX.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)
+            )
+        }
+    }
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
                 alpha = enterAlpha
                 translationY = enterTranslationY
-            },
-        enableDismissFromStartToEnd = false,
-        enableDismissFromEndToStart = true,
-        backgroundContent = {
-            val isSwipingToDelete =
-                dismissState.targetValue == SwipeToDismissBoxValue.EndToStart ||
-                    dismissState.currentValue == SwipeToDismissBoxValue.EndToStart
-            val rawProgress = if (isSwipingToDelete) dismissState.progress else 0f
-            val iconScale = (0.55f + 0.70f * rawProgress).coerceIn(0.55f, 1.25f)
-            val iconAlpha = (0.35f + 0.65f * rawProgress).coerceIn(0.35f, 1f)
-
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.inverseSurface)
-                    .padding(horizontal = 22.dp),
-                contentAlignment = Alignment.CenterEnd
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "Delete expense",
-                    tint = MaterialTheme.colorScheme.inverseOnSurface,
-                    modifier = Modifier
-                        .size(26.dp)
-                        .graphicsLayer {
-                            scaleX = iconScale
-                            scaleY = iconScale
-                            alpha = iconAlpha
-                        }
-                )
             }
-        }
     ) {
+        // Delete background revealed behind card as user swipes left
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.inverseSurface)
+                .padding(horizontal = 22.dp),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            Icon(
+                imageVector = Icons.Default.Delete,
+                contentDescription = "Delete expense",
+                tint = MaterialTheme.colorScheme.inverseOnSurface,
+                modifier = Modifier
+                    .size(26.dp)
+                    .graphicsLayer {
+                        val progress = (-swipeOffsetX.value / thresholdPx).coerceIn(0f, 1f)
+                        val iconScale = 0.55f + 0.70f * progress
+                        scaleX = iconScale
+                        scaleY = iconScale
+                        alpha = 0.35f + 0.65f * progress
+                    }
+            )
+        }
+
         Card(
             modifier = Modifier
                 .fillMaxWidth()
+                .graphicsLayer {
+                    translationX = swipeOffsetX.value
+                }
+                .draggable(
+                    state = draggableState,
+                    orientation = Orientation.Horizontal,
+                    enabled = !isPendingDelete,
+                    onDragStopped = {
+                        scope.launch {
+                            if (-swipeOffsetX.value >= thresholdPx) {
+                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                swipeOffsetX.animateTo(
+                                    targetValue = peekOffsetPx,
+                                    animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing)
+                                )
+                                currentOnRequestDelete(currentExpense)
+                            } else {
+                                swipeOffsetX.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
+                                )
+                            }
+                        }
+                    }
+                )
                 .pressScale(interactionSource = interactionSource, pressedScale = 0.96f)
                 .clip(RoundedCornerShape(14.dp))
                 .combinedClickable(
