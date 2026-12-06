@@ -1,4 +1,4 @@
-name: Build Daily Expense APK
+name: Build Daily Expense Release APK
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
 
 jobs:
   build:
-    name: Build Debug APK
+    name: Build Signed Release APK
     runs-on: ubuntu-latest
 
     steps:
@@ -25,12 +25,34 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug
+      - name: Generate Release Keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore release-keystore.jks \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -alias dailyexpense \
+            -storepass dailyexpense123 \
+            -keypass dailyexpense123 \
+            -dname "CN=Daily Expense, OU=Personal, O=Abu Hurairah, L=Pakistan, C=PK"
 
-      - name: Upload APK Artifact
+      - name: Build Signed Release APK
+        run: |
+          ./gradlew assembleRelease \
+            -Pandroid.injected.signing.store.file="$PWD/release-keystore.jks" \
+            -Pandroid.injected.signing.store.password="dailyexpense123" \
+            -Pandroid.injected.signing.key.alias="dailyexpense" \
+            -Pandroid.injected.signing.key.password="dailyexpense123"
+          test -f app/build/outputs/apk/release/app-release.apk
+
+      - name: Clean Up Keystore
+        if: always()
+        run: rm -f release-keystore.jks
+
+      - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DailyExpense-APK
-          path: app/build/outputs/apk/debug/*.apk
+          name: DailyExpense-Release-APK
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error

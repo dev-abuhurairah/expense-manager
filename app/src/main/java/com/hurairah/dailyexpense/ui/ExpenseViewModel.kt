@@ -1,32 +1,38 @@
 package com.hurairah.dailyexpense.ui
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.hurairah.dailyexpense.data.ExpenseEntity
 import com.hurairah.dailyexpense.data.ExpenseRepository
 import com.hurairah.dailyexpense.util.Formatters
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+@Immutable
 data class HomeUiState(
     val todayDateKey: String = Formatters.todayDateKey(),
     val todayTotal: Double = 0.0,
     val todayExpenses: List<ExpenseEntity> = emptyList()
 )
 
+@Immutable
 data class DayExpenseGroup(
     val dateKey: String,
     val dayTotal: Double,
     val expenses: List<ExpenseEntity>
 )
 
+@Immutable
 data class HistoryUiState(
     val selectedMonthKey: String = Formatters.currentMonthKey(),
     val selectedDateFilter: String? = null,
@@ -75,35 +81,37 @@ class ExpenseViewModel(
         repository.observeTotalByMonth(monthKey)
     }
 
+    private val monthDailyTotalsFlow = selectedMonthKeyFlow.flatMapLatest { monthKey ->
+        repository.observeDailyTotalsByMonth(monthKey)
+    }
+
     val historyUiState: StateFlow<HistoryUiState> = combine(
         selectedMonthKeyFlow,
         selectedDateFilterFlow,
         monthTotalFlow,
+        monthDailyTotalsFlow,
         monthExpensesFlow
-    ) { monthKey, dateFilter, monthTotal, monthExpenses ->
-        val filteredExpenses = if (dateFilter == null) {
-            monthExpenses
-        } else {
-            monthExpenses.filter { it.dateKey == dateFilter }
-        }
+    ) { monthKey, dateFilter, monthTotal, dailyTotals, monthExpenses ->
+        val dailyTotalMap = dailyTotals.associate { it.dateKey to it.total }
 
         val groups = if (dateFilter != null) {
+            val dateExpenses = monthExpenses.filter { it.dateKey == dateFilter }
             listOf(
                 DayExpenseGroup(
                     dateKey = dateFilter,
-                    dayTotal = filteredExpenses.sumOf { it.amount },
-                    expenses = filteredExpenses
+                    dayTotal = dailyTotalMap[dateFilter] ?: 0.0,
+                    expenses = dateExpenses
                 )
             )
         } else {
-            filteredExpenses
+            monthExpenses
                 .groupBy { it.dateKey }
                 .entries
                 .sortedByDescending { it.key }
                 .map { (dateKey, items) ->
                     DayExpenseGroup(
                         dateKey = dateKey,
-                        dayTotal = items.sumOf { it.amount },
+                        dayTotal = dailyTotalMap[dateKey] ?: 0.0,
                         expenses = items
                     )
                 }
@@ -115,11 +123,13 @@ class ExpenseViewModel(
             monthTotal = monthTotal,
             dayGroups = groups
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = HistoryUiState()
-    )
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = HistoryUiState()
+        )
 
     fun refreshToday() {
         val currentToday = Formatters.todayDateKey()

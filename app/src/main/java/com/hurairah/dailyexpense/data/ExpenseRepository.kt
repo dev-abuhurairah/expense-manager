@@ -1,29 +1,43 @@
 package com.hurairah.dailyexpense.data
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
 
 /**
- * Repository wrapping [ExpenseDao] to keep database access clean and testable.
+ * Repository wrapping [ExpenseDao] and ensuring all database operations run on [Dispatchers.IO].
  */
 class ExpenseRepository(private val dao: ExpenseDao) {
 
     fun observeExpensesByDate(dateKey: String): Flow<List<ExpenseEntity>> =
-        dao.observeExpensesByDate(dateKey)
+        dao.observeExpensesByDate(dateKey).flowOn(Dispatchers.IO)
 
     fun observeTotalByDate(dateKey: String): Flow<Double> =
-        dao.observeTotalByDate(dateKey)
+        dao.observeTotalByDate(dateKey).flowOn(Dispatchers.IO)
 
     fun observeExpensesByMonth(monthKey: String): Flow<List<ExpenseEntity>> =
-        dao.observeExpensesByMonth(monthKey)
+        dao.observeExpensesByMonth(monthKey).flowOn(Dispatchers.IO)
 
     fun observeTotalByMonth(monthKey: String): Flow<Double> =
-        dao.observeTotalByMonth(monthKey)
+        dao.observeTotalByMonth(monthKey).flowOn(Dispatchers.IO)
 
-    suspend fun getById(id: Long): ExpenseEntity? = dao.getById(id)
+    fun observeDailyTotalsByMonth(monthKey: String): Flow<List<DailyTotal>> =
+        dao.observeDailyTotalsByMonth(monthKey).flowOn(Dispatchers.IO)
 
-    suspend fun insert(expense: ExpenseEntity): Long = dao.insert(expense)
+    suspend fun getById(id: Long): ExpenseEntity? = withContext(Dispatchers.IO) {
+        dao.getById(id)
+    }
 
-    suspend fun update(expense: ExpenseEntity) = dao.update(expense)
+    suspend fun insert(expense: ExpenseEntity): Long = withContext(Dispatchers.IO) {
+        dao.insert(expense)
+    }
 
-    suspend fun delete(expense: ExpenseEntity) = dao.delete(expense)
+    suspend fun update(expense: ExpenseEntity) = withContext(Dispatchers.IO) {
+        dao.update(expense)
+    }
+
+    suspend fun delete(expense: ExpenseEntity) = withContext(Dispatchers.IO) {
+        dao.delete(expense)
+    }
 }

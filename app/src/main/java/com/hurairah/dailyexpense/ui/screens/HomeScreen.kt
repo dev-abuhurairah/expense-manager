@@ -18,13 +18,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -35,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,20 +44,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hurairah.dailyexpense.R
 import com.hurairah.dailyexpense.data.ExpenseEntity
 import com.hurairah.dailyexpense.ui.HomeUiState
 import com.hurairah.dailyexpense.ui.components.DeleteExpenseDialog
 import com.hurairah.dailyexpense.ui.components.ExpenseItemCard
-import com.hurairah.dailyexpense.ui.theme.BlueContainer
-import com.hurairah.dailyexpense.ui.theme.BluePrimary
-import com.hurairah.dailyexpense.ui.theme.PureWhite
-import com.hurairah.dailyexpense.ui.theme.SoftBackground
-import com.hurairah.dailyexpense.ui.theme.TextPrimary
-import com.hurairah.dailyexpense.ui.theme.TextSecondary
 import com.hurairah.dailyexpense.util.Formatters
 import kotlinx.coroutines.launch
 
@@ -64,6 +62,7 @@ import kotlinx.coroutines.launch
 fun HomeScreen(
     uiState: HomeUiState,
     onAddClick: () -> Unit,
+    onAboutClick: () -> Unit,
     onEditExpense: (ExpenseEntity) -> Unit,
     onDeleteExpense: (ExpenseEntity) -> Unit,
     onRestoreExpense: (ExpenseEntity) -> Unit,
@@ -73,37 +72,66 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     var expensePendingDelete by remember { mutableStateOf<ExpenseEntity?>(null) }
 
-    val triggerSwipeDelete: (ExpenseEntity) -> Unit = { expense ->
-        onDeleteExpense(expense)
-        scope.launch {
-            snackbarHostState.currentSnackbarData?.dismiss()
-            val result = snackbarHostState.showSnackbar(
-                message = "Deleted \"${expense.note.ifBlank { "Expense" }}\"",
-                actionLabel = "Undo",
-                duration = SnackbarDuration.Short
-            )
-            if (result == SnackbarResult.ActionPerformed) {
-                onRestoreExpense(expense)
+    val formattedTodayTotal = remember(uiState.todayTotal) {
+        Formatters.formatPkr(uiState.todayTotal)
+    }
+    val formattedTodayDate = remember(uiState.todayDateKey) {
+        Formatters.formatFullDate(uiState.todayDateKey)
+    }
+    val hasExpenses by remember(uiState.todayExpenses) {
+        derivedStateOf { uiState.todayExpenses.isNotEmpty() }
+    }
+    val expenseCountLabel by remember(uiState.todayExpenses) {
+        derivedStateOf {
+            when (val count = uiState.todayExpenses.size) {
+                0 -> "No expenses recorded today"
+                1 -> "1 expense today"
+                else -> "$count expenses today"
+            }
+        }
+    }
+
+    val triggerSwipeDelete: (ExpenseEntity) -> Unit = remember(onDeleteExpense, onRestoreExpense) {
+        { expense ->
+            onDeleteExpense(expense)
+            scope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                val result = snackbarHostState.showSnackbar(
+                    message = "Deleted \"${expense.note.ifBlank { "Expense" }}\"",
+                    actionLabel = "Undo",
+                    duration = SnackbarDuration.Short
+                )
+                if (result == SnackbarResult.ActionPerformed) {
+                    onRestoreExpense(expense)
+                }
             }
         }
     }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = SoftBackground,
+        containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
                     Text(
                         text = "Daily Expense",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 22.sp,
-                        color = TextPrimary
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 },
+                actions = {
+                    IconButton(onClick = onAboutClick) {
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = "About",
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = PureWhite
+                    containerColor = MaterialTheme.colorScheme.background
                 )
             )
         },
@@ -112,9 +140,9 @@ fun HomeScreen(
                 onClick = onAddClick,
                 modifier = Modifier.size(68.dp),
                 shape = CircleShape,
-                containerColor = BluePrimary,
-                contentColor = PureWhite,
-                elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp)
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
@@ -130,14 +158,16 @@ fun HomeScreen(
                 .padding(innerPadding)
                 .padding(horizontal = 16.dp)
         ) {
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // Today's total spending card
+            // High-contrast monochrome summary card
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = BluePrimary),
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primary
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column(
                     modifier = Modifier
@@ -151,43 +181,37 @@ fun HomeScreen(
                     ) {
                         Text(
                             text = "Today's Spending",
-                            color = PureWhite.copy(alpha = 0.88f),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Medium
+                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
+                            style = MaterialTheme.typography.bodyMedium
                         )
                         Text(
-                            text = Formatters.formatFullDate(uiState.todayDateKey),
-                            color = PureWhite.copy(alpha = 0.85f),
-                            fontSize = 13.sp
+                            text = formattedTodayDate,
+                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
+                            style = MaterialTheme.typography.bodySmall
                         )
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
 
                     Text(
-                        text = Formatters.formatPkr(uiState.todayTotal),
-                        color = PureWhite,
-                        fontSize = 38.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 44.sp
+                        text = formattedTodayTotal,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        fontSize = 36.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        lineHeight = 42.sp
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    val count = uiState.todayExpenses.size
                     Text(
-                        text = when (count) {
-                            0 -> "No expenses recorded today"
-                            1 -> "1 expense today"
-                            else -> "$count expenses today"
-                        },
-                        color = PureWhite.copy(alpha = 0.85f),
-                        fontSize = 14.sp
+                        text = expenseCountLabel,
+                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -197,25 +221,24 @@ fun HomeScreen(
                 Text(
                     text = "Today's Expenses",
                     style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary
+                    color = MaterialTheme.colorScheme.onBackground
                 )
-                if (uiState.todayExpenses.isNotEmpty()) {
+                if (hasExpenses) {
                     Text(
-                        text = "Tap to edit · Swipe to delete",
-                        fontSize = 12.sp,
-                        color = TextSecondary
+                        text = "Tap edit · Swipe delete",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            if (uiState.todayExpenses.isEmpty()) {
+            if (!hasExpenses) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f)
-                        .padding(bottom = 64.dp),
+                        .weight(1f),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(
@@ -225,38 +248,41 @@ fun HomeScreen(
                         Box(
                             modifier = Modifier
                                 .size(72.dp)
-                                .background(BlueContainer, CircleShape),
+                                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Default.ReceiptLong,
+                                painter = painterResource(id = R.drawable.ic_receipt),
                                 contentDescription = null,
-                                tint = BluePrimary,
-                                modifier = Modifier.size(34.dp)
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(32.dp)
                             )
                         }
                         Text(
                             text = "No expenses today",
                             style = MaterialTheme.typography.titleMedium,
-                            color = TextPrimary
+                            color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "Tap the + button below to add your first expense.",
+                            text = "Tap the + button to add your first expense.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
                         )
                     }
                 }
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(bottom = 100.dp)
+                    contentPadding = PaddingValues(bottom = 88.dp)
                 ) {
                     items(
                         items = uiState.todayExpenses,
-                        key = { it.id }
+                        key = { it.id },
+                        contentType = { "expense" }
                     ) { expense ->
                         ExpenseItemCard(
                             expense = expense,
@@ -267,6 +293,16 @@ fun HomeScreen(
                     }
                 }
             }
+
+            Text(
+                text = "Developed by Abu Hurairah",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp)
+            )
         }
     }
 

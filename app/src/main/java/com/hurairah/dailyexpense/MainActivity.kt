@@ -4,14 +4,16 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Today
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -21,7 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -35,23 +37,23 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.hurairah.dailyexpense.ui.ExpenseViewModel
+import com.hurairah.dailyexpense.ui.screens.AboutScreen
 import com.hurairah.dailyexpense.ui.screens.AddEditExpenseScreen
 import com.hurairah.dailyexpense.ui.screens.HistoryScreen
 import com.hurairah.dailyexpense.ui.screens.HomeScreen
-import com.hurairah.dailyexpense.ui.theme.BlueContainer
-import com.hurairah.dailyexpense.ui.theme.BluePrimary
 import com.hurairah.dailyexpense.ui.theme.DailyExpenseTheme
-import com.hurairah.dailyexpense.ui.theme.PureWhite
-import com.hurairah.dailyexpense.ui.theme.TextSecondary
 
 private object Routes {
     const val HOME = "home"
     const val HISTORY = "history"
+    const val ABOUT = "about"
     const val ADD_EDIT = "add_edit?expenseId={expenseId}"
 
     fun addRoute(): String = "add_edit?expenseId=-1"
     fun editRoute(expenseId: Long): String = "add_edit?expenseId=$expenseId"
 }
+
+private const val NAV_ANIM_DURATION_MS = 180
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -96,12 +98,13 @@ private fun DailyExpenseApp(
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (showBottomBar) {
                 NavigationBar(
-                    containerColor = PureWhite,
-                    tonalElevation = 4.dp
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 0.dp
                 ) {
                     NavigationBarItem(
                         selected = currentRoute == Routes.HOME,
@@ -113,22 +116,23 @@ private fun DailyExpenseApp(
                         },
                         icon = {
                             Icon(
-                                imageVector = Icons.Default.Today,
-                                contentDescription = "Today"
+                                painter = painterResource(id = R.drawable.ic_today),
+                                contentDescription = "Today",
+                                modifier = Modifier.size(22.dp)
                             )
                         },
                         label = {
                             Text(
                                 text = "Today",
-                                fontWeight = FontWeight.SemiBold
+                                style = MaterialTheme.typography.labelMedium
                             )
                         },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = BluePrimary,
-                            selectedTextColor = BluePrimary,
-                            indicatorColor = BlueContainer,
-                            unselectedIconColor = TextSecondary,
-                            unselectedTextColor = TextSecondary
+                            selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                            indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     )
                     NavigationBarItem(
@@ -141,22 +145,23 @@ private fun DailyExpenseApp(
                         },
                         icon = {
                             Icon(
-                                imageVector = Icons.Default.History,
-                                contentDescription = "History"
+                                painter = painterResource(id = R.drawable.ic_history),
+                                contentDescription = "History",
+                                modifier = Modifier.size(22.dp)
                             )
                         },
                         label = {
                             Text(
                                 text = "History",
-                                fontWeight = FontWeight.SemiBold
+                                style = MaterialTheme.typography.labelMedium
                             )
                         },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = BluePrimary,
-                            selectedTextColor = BluePrimary,
-                            indicatorColor = BlueContainer,
-                            unselectedIconColor = TextSecondary,
-                            unselectedTextColor = TextSecondary
+                            selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                            indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     )
                 }
@@ -170,12 +175,17 @@ private fun DailyExpenseApp(
         ) {
             NavHost(
                 navController = navController,
-                startDestination = Routes.HOME
+                startDestination = Routes.HOME,
+                enterTransition = { fadeIn(animationSpec = tween(NAV_ANIM_DURATION_MS)) },
+                exitTransition = { fadeOut(animationSpec = tween(NAV_ANIM_DURATION_MS)) },
+                popEnterTransition = { fadeIn(animationSpec = tween(NAV_ANIM_DURATION_MS)) },
+                popExitTransition = { fadeOut(animationSpec = tween(NAV_ANIM_DURATION_MS)) }
             ) {
                 composable(Routes.HOME) {
                     HomeScreen(
                         uiState = homeState,
                         onAddClick = { navController.navigate(Routes.addRoute()) },
+                        onAboutClick = { navController.navigate(Routes.ABOUT) },
                         onEditExpense = { expense ->
                             navController.navigate(Routes.editRoute(expense.id))
                         },
@@ -204,6 +214,12 @@ private fun DailyExpenseApp(
                         onRestoreExpense = { expense ->
                             viewModel.restoreExpense(expense)
                         }
+                    )
+                }
+
+                composable(Routes.ABOUT) {
+                    AboutScreen(
+                        onBack = { navController.popBackStack() }
                     )
                 }
 

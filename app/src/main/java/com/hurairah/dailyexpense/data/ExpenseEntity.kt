@@ -1,24 +1,20 @@
 package com.hurairah.dailyexpense.data
 
+import androidx.compose.runtime.Immutable
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
  * Local Room entity representing a single personal expense entry.
- *
- * @property id Auto-generated unique identifier.
- * @property amount Expense amount in PKR.
- * @property note Short description such as "Lunch" or "Petrol".
- * @property dateKey Local calendar date in ISO format `yyyy-MM-dd`.
- * @property monthKey Local calendar month in ISO format `yyyy-MM`.
- * @property timestampMillis Epoch timestamp in milliseconds used for ordering and time display.
  */
+@Immutable
 @Entity(
     tableName = "expenses",
     indices = [
         Index(value = ["dateKey"]),
-        Index(value = ["monthKey"])
+        Index(value = ["monthKey"]),
+        Index(value = ["monthKey", "dateKey", "timestampMillis"])
     ]
 )
 data class ExpenseEntity(
@@ -29,4 +25,13 @@ data class ExpenseEntity(
     val dateKey: String,
     val monthKey: String,
     val timestampMillis: Long
+)
+
+/**
+ * SQL-aggregated daily total projection returned directly by Room.
+ */
+@Immutable
+data class DailyTotal(
+    val dateKey: String,
+    val total: Double
 )

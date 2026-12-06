@@ -9,7 +9,7 @@ import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Data Access Object for offline expense storage and reactive queries.
+ * Data Access Object for offline expense storage and SQL-computed totals.
  */
 @Dao
 interface ExpenseDao {
@@ -25,6 +25,9 @@ interface ExpenseDao {
 
     @Query("SELECT COALESCE(SUM(amount), 0.0) FROM expenses WHERE monthKey = :monthKey")
     fun observeTotalByMonth(monthKey: String): Flow<Double>
+
+    @Query("SELECT dateKey, COALESCE(SUM(amount), 0.0) AS total FROM expenses WHERE monthKey = :monthKey GROUP BY dateKey")
+    fun observeDailyTotalsByMonth(monthKey: String): Flow<List<DailyTotal>>
 
     @Query("SELECT * FROM expenses WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): ExpenseEntity?
